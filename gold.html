@@ -48,22 +48,58 @@
           <div class="about-points" style="display: block;">
             <div style="padding: 16px 20px; background: var(--panel);">
               <span style="font-size: 0.75rem; font-weight: 800; color: var(--muted); text-transform: uppercase;">24K Gold Rate (10g)</span>
-              <strong style="font-size: 1.8rem; color: var(--primary-dark); font-weight: 800; margin-top: 5px;">₹ 84,500</strong>
+              <strong style="font-size: 1.8rem; color: var(--primary-dark); font-weight: 800; margin-top: 5px;">₹ 72,500</strong>
               <small style="color: var(--success); font-weight: 700; font-size: 0.8rem; display: block; margin-top: 2px;">+1.2% Today</small>
             </div>
           </div>
           <div class="about-points" style="display: block;">
             <div style="padding: 16px 20px; background: var(--panel);">
               <span style="font-size: 0.75rem; font-weight: 800; color: var(--muted); text-transform: uppercase;">22K Gold Rate (10g)</span>
-              <strong style="font-size: 1.8rem; color: var(--primary-dark); font-weight: 800; margin-top: 5px;">₹ 77,450</strong>
+              <strong style="font-size: 1.8rem; color: var(--primary-dark); font-weight: 800; margin-top: 5px;">₹ 66,450</strong>
               <small style="color: var(--success); font-weight: 700; font-size: 0.8rem; display: block; margin-top: 2px;">+1.1% Today</small>
             </div>
           </div>
           <div class="about-points" style="display: block;">
             <div style="padding: 16px 20px; background: var(--panel);">
               <span style="font-size: 0.75rem; font-weight: 800; color: var(--muted); text-transform: uppercase;">30-Year Compounded Return</span>
-              <strong style="font-size: 1.8rem; color: var(--primary-dark); font-weight: 800; margin-top: 5px;">+1,556 %</strong>
-              <small style="color: var(--primary-light); font-weight: 700; font-size: 0.8rem; display: block; margin-top: 2px;">CAGR: ~9.8%</small>
+              <strong style="font-size: 1.8rem; color: var(--primary-dark); font-weight: 800; margin-top: 5px;">+1,321 %</strong>
+              <small style="color: var(--primary-light); font-weight: 700; font-size: 0.8rem; display: block; margin-top: 2px;">CAGR: ~9.3%</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live TradingView Chart Container -->
+        <div class="interactive-calculator/live-gold-tracker" style="margin-top: 0; margin-bottom: 40px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-md); overflow: hidden; display: flex; flex-direction: column;">
+          <div class="calc-header" style="background: linear-gradient(135deg, var(--primary), var(--primary-dark)); padding: 24px 30px; border-bottom: 3px solid var(--accent); color: var(--panel);">
+            <h3 style="color: var(--accent-light); margin: 0 0 6px 0; font-size: 1.45rem; font-weight: 700; font-family: 'Outfit', sans-serif;">Live Gold Price Chart (MCX Gold Futures)</h3>
+            <p style="margin: 0; color: #c9ded5; font-size: 0.9rem; font-weight: 500;">Real-time Indian market prices for 10 grams of 24K gold sourced from TradingView.</p>
+          </div>
+          <div class="calc-body" style="grid-template-columns: 1fr; padding: 24px; background: #ffffff;">
+            <div style="height: 400px; width: 100%;">
+              <!-- TradingView Widget BEGIN -->
+              <div class="tradingview-widget-container" style="height: 100%; width: 100%;">
+                <div id="tradingview_gold" style="height: 100%; width: 100%;"></div>
+                <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+                <script type="text/javascript">
+                  new TradingView.widget({
+                    "width": "100%",
+                    "height": "100%",
+                    "symbol": "MCX:GOLD1!",
+                    "interval": "D",
+                    "timezone": "Asia/Kolkata",
+                    "theme": "light",
+                    "style": "1",
+                    "locale": "en",
+                    "toolbar_bg": "#f1f3f6",
+                    "enable_publishing": false,
+                    "hide_side_toolbar": true,
+                    "allow_symbol_change": false,
+                    "container_id": "tradingview_gold",
+                    "studies": []
+                  });
+                </script>
+              </div>
+              <!-- TradingView Widget END -->
             </div>
           </div>
         </div>

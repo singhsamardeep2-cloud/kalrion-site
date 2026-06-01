@@ -31,12 +31,12 @@ const goldPrices = [
   { year: 2021, price: 48720 },
   { year: 2022, price: 52950 },
   { year: 2023, price: 60100 },
-  { year: 2024, price: 72300 },
-  { year: 2025, price: 81200 },
-  { year: 2026, price: 84500 }
+  { year: 2024, price: 71800 },
+  { year: 2025, price: 76500 },
+  { year: 2026, price: 72500 }
 ];
 
-const todayPrice = 84500; // 2026 price
+const todayPrice = 72500; // 2026 current average price
 
 // Helper to format currency in Indian style
 const formatINR = (val) => {
