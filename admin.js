@@ -161,6 +161,10 @@ const renderLeads = () => {
 
 // Render Chart.js Analytics Diagrams
 const renderAnalyticsCharts = () => {
+  if (typeof Chart === 'undefined') {
+    console.warn("Kalrion CRM: Chart.js library is not loaded. Skipping chart rendering.");
+    return;
+  }
   const leads = JSON.parse(localStorage.getItem(CRM_STORAGE_KEY)) || [];
 
   // 1. Source Breakup Chart
