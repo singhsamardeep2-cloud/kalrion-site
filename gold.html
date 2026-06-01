@@ -48,22 +48,22 @@
           <div class="about-points" style="display: block;">
             <div style="padding: 16px 20px; background: var(--panel);">
               <span style="font-size: 0.75rem; font-weight: 800; color: var(--muted); text-transform: uppercase;">24K Gold Rate (10g)</span>
-              <strong style="font-size: 1.8rem; color: var(--primary-dark); font-weight: 800; margin-top: 5px;">₹ 72,500</strong>
-              <small style="color: var(--success); font-weight: 700; font-size: 0.8rem; display: block; margin-top: 2px;">+1.2% Today</small>
+              <strong style="font-size: 1.8rem; color: var(--primary-dark); font-weight: 800; margin-top: 5px;">₹ 1,56,220</strong>
+              <small style="color: var(--error); font-weight: 700; font-size: 0.8rem; display: block; margin-top: 2px;">-0.52% Today</small>
             </div>
           </div>
           <div class="about-points" style="display: block;">
             <div style="padding: 16px 20px; background: var(--panel);">
               <span style="font-size: 0.75rem; font-weight: 800; color: var(--muted); text-transform: uppercase;">22K Gold Rate (10g)</span>
-              <strong style="font-size: 1.8rem; color: var(--primary-dark); font-weight: 800; margin-top: 5px;">₹ 66,450</strong>
-              <small style="color: var(--success); font-weight: 700; font-size: 0.8rem; display: block; margin-top: 2px;">+1.1% Today</small>
+              <strong style="font-size: 1.8rem; color: var(--primary-dark); font-weight: 800; margin-top: 5px;">₹ 1,43,200</strong>
+              <small style="color: var(--error); font-weight: 700; font-size: 0.8rem; display: block; margin-top: 2px;">-0.52% Today</small>
             </div>
           </div>
           <div class="about-points" style="display: block;">
             <div style="padding: 16px 20px; background: var(--panel);">
               <span style="font-size: 0.75rem; font-weight: 800; color: var(--muted); text-transform: uppercase;">30-Year Compounded Return</span>
-              <strong style="font-size: 1.8rem; color: var(--primary-dark); font-weight: 800; margin-top: 5px;">+1,321 %</strong>
-              <small style="color: var(--primary-light); font-weight: 700; font-size: 0.8rem; display: block; margin-top: 2px;">CAGR: ~9.3%</small>
+              <strong style="font-size: 1.8rem; color: var(--primary-dark); font-weight: 800; margin-top: 5px;">+2,963 %</strong>
+              <small style="color: var(--primary-light); font-weight: 700; font-size: 0.8rem; display: block; margin-top: 2px;">CAGR: ~12.1%</small>
             </div>
           </div>
         </div>
@@ -71,8 +71,8 @@
         <!-- Live TradingView Chart Container -->
         <div class="interactive-calculator/live-gold-tracker" style="margin-top: 0; margin-bottom: 40px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-md); overflow: hidden; display: flex; flex-direction: column;">
           <div class="calc-header" style="background: linear-gradient(135deg, var(--primary), var(--primary-dark)); padding: 24px 30px; border-bottom: 3px solid var(--accent); color: var(--panel);">
-            <h3 style="color: var(--accent-light); margin: 0 0 6px 0; font-size: 1.45rem; font-weight: 700; font-family: 'Outfit', sans-serif;">Live Gold Price Chart (MCX Gold Futures)</h3>
-            <p style="margin: 0; color: #c9ded5; font-size: 0.9rem; font-weight: 500;">Real-time Indian market prices for 10 grams of 24K gold sourced from TradingView.</p>
+            <h3 style="color: var(--accent-light); margin: 0 0 6px 0; font-size: 1.45rem; font-weight: 700; font-family: 'Outfit', sans-serif;">Live Gold Price Chart (Gold Spot Index)</h3>
+            <p style="margin: 0; color: #c9ded5; font-size: 0.9rem; font-weight: 500;">Real-time international gold spot price (USD per Troy Ounce) sourced from TradingView.</p>
           </div>
           <div class="calc-body" style="grid-template-columns: 1fr; padding: 24px; background: #ffffff;">
             <div style="height: 400px; width: 100%;">
@@ -84,7 +84,7 @@
                   new TradingView.widget({
                     "width": "100%",
                     "height": "100%",
-                    "symbol": "MCX:GOLD1!",
+                    "symbol": "TVC:GOLD",
                     "interval": "D",
                     "timezone": "Asia/Kolkata",
                     "theme": "light",
@@ -149,7 +149,7 @@
             <div class="calc-results" style="background: var(--cream);">
               <div class="result-card">
                 <span class="result-title">Value of Investment Today</span>
-                <div class="result-value" id="gold-current-value" style="color: var(--primary-dark);">₹ 1,65,600</div>
+                <div class="result-value" id="gold-current-value" style="color: var(--primary-dark);">₹ 3,06,314</div>
                 
                 <div class="result-breakdown" style="margin-bottom: 5px;">
                   Initial Buying Price (10g): <span id="res-gold-buy-rate" style="color: var(--muted); font-weight: 700;">₹5,100</span>
@@ -158,7 +158,7 @@
                   Gold Weight Purchased: <span id="res-gold-weight" style="color: var(--primary-light); font-weight: 700;">19.6 grams</span>
                 </div>
                 <div class="result-breakdown" style="margin-bottom: 15px;">
-                  Absolute Growth: <span id="res-gold-growth" style="color: var(--primary); font-weight: 800; font-size: 1.05rem;">+1,556% (CAGR: 9.8%)</span>
+                  Absolute Growth: <span id="res-gold-growth" style="color: var(--primary); font-weight: 800; font-size: 1.05rem;">+2,963% (CAGR: 12.1%)</span>
                 </div>
 
                 <button class="button primary calc-cta" id="gold-whatsapp-btn" style="background: var(--primary-dark);">
