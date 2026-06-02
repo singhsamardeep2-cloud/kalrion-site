@@ -173,7 +173,8 @@ const renderAnalyticsCharts = () => {
     'Loan EMI Calculator': 0,
     'SIP Growth Planner': 0,
     'Gold Tracker': 0,
-    'Tax Planner': 0
+    'Tax Planner': 0,
+    'Book Shop': 0
   };
 
   leads.forEach(l => {
@@ -192,10 +193,10 @@ const renderAnalyticsCharts = () => {
     sourceChart = new Chart(sourceCtx, {
       type: 'doughnut',
       data: {
-        labels: ['Home Page', 'Loans', 'SIP', 'Gold', 'Tax'],
+        labels: ['Home Page', 'Loans', 'SIP', 'Gold', 'Tax', 'Book Shop'],
         datasets: [{
           data: Object.values(sources),
-          backgroundColor: ['#4A5D54', '#D4AF37', '#AA820A', '#166D4C', '#0A4D34'],
+          backgroundColor: ['#4A5D54', '#D4AF37', '#AA820A', '#166D4C', '#0A4D34', '#7f5a04'],
           borderWidth: 1.5,
           borderColor: '#ffffff'
         }]
