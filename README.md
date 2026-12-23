@@ -30,7 +30,7 @@ Kalrion Capital web platform — starting from a clean static multi-page baselin
 ## Roadmap Phases
 
 - [x] **Phase 0:** Clean baseline snapshot (`v0.1.0-static-baseline`), `.gitignore`, `.editorconfig`, ADRs `0001`–`0003`, updated `README.md`.
-- [ ] **Phase 1:** `pnpm` monorepo (`apps/web`, `apps/api`, `packages/contracts`), Vite MPA build, Fastify/Hono API skeleton with `/healthz` & `/readyz`, Docker, GitHub Actions CI.
+- [x] **Phase 1:** `pnpm` monorepo (`apps/web`, `apps/api`, `packages/contracts`), Vite MPA build, Fastify TypeScript API with `/healthz` & `/readyz`, `Dockerfile`, Vitest, Playwright smoke spec, Dependabot, and GitHub Actions CI.
 - [ ] **Phase 2:** Production Auth & RBAC (Email OTP + Indian `+91` Mobile OTP + `audit_logs`).
 - [ ] **Phase 3:** PostgreSQL CRM leads + secure Admin Console (fix XSS & replace `localStorage`).
 - [ ] **Phase 4:** Observability (Pino, OTel, Grafana Cloud, Sentry), security headers, SLOs & runbooks.
