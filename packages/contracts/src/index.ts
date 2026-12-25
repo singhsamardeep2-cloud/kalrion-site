@@ -107,6 +107,56 @@ export type PhoneOtpVerify = z.infer<typeof PhoneOtpVerifySchema>;
 export const UserRoleSchema = z.enum(['customer', 'admin']);
 export type UserRole = z.infer<typeof UserRoleSchema>;
 
+export const AuthProviderSchema = z.enum(['email_otp', 'phone_otp', 'google']);
+export type AuthProvider = z.infer<typeof AuthProviderSchema>;
+
+export const OtpRequestResponseSchema = z.object({
+  message: z.string(),
+  expiresInSeconds: z.number().int().positive(),
+  cooldownSeconds: z.number().int().positive()
+});
+export type OtpRequestResponse = z.infer<typeof OtpRequestResponseSchema>;
+
+export const UserIdentitySchema = z.object({
+  provider: AuthProviderSchema,
+  identifier: z.string(),
+  verifiedAt: z.string().datetime()
+});
+export type UserIdentity = z.infer<typeof UserIdentitySchema>;
+
+export const AuthUserSchema = z.object({
+  id: z.string().uuid(),
+  displayName: z.string().nullable(),
+  role: UserRoleSchema,
+  status: z.enum(['active', 'suspended']),
+  identities: z.array(UserIdentitySchema),
+  createdAt: z.string().datetime()
+});
+export type AuthUser = z.infer<typeof AuthUserSchema>;
+
+export const AuthMeResponseSchema = z.object({
+  user: AuthUserSchema
+});
+export type AuthMeResponse = z.infer<typeof AuthMeResponseSchema>;
+
+export const AuditLogEntrySchema = z.object({
+  id: z.string().uuid(),
+  actorUserId: z.string().uuid().nullable(),
+  event: z.string(),
+  ip: z.string().nullable(),
+  metadata: z.record(z.string(), z.unknown()),
+  createdAt: z.string().datetime()
+});
+export type AuditLogEntry = z.infer<typeof AuditLogEntrySchema>;
+
+export const AuditLogsResponseSchema = z.object({
+  items: z.array(AuditLogEntrySchema),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+  offset: z.number().int().nonnegative()
+});
+export type AuditLogsResponse = z.infer<typeof AuditLogsResponseSchema>;
+
 /**
  * Lead capture contracts (Phase 3 ready).
  */

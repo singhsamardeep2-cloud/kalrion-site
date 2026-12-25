@@ -1,9 +1,31 @@
 import { buildApp } from './app.js';
+import { PostgresAuthRepository } from './modules/auth/postgres-repository.js';
 import { loadConfig } from './platform/config.js';
+import { createDatabase, type DatabaseHandle } from './platform/db/client.js';
+import type { ReadinessCheck } from './platform/readiness.js';
 
 async function main(): Promise<void> {
   const config = loadConfig();
-  const app = await buildApp({ config });
+
+  let dbHandle: DatabaseHandle | undefined;
+  const readinessChecks: Record<string, ReadinessCheck> = {};
+
+  if (config.DATABASE_URL) {
+    dbHandle = createDatabase(config.DATABASE_URL);
+    readinessChecks.database = () => dbHandle!.ping();
+  }
+
+  const app = await buildApp({
+    config,
+    readinessChecks,
+    authRepository: dbHandle ? new PostgresAuthRepository(dbHandle.db) : undefined
+  });
+
+  if (!dbHandle) {
+    app.log.warn(
+      'DATABASE_URL not set — running with InMemoryAuthRepository (allowed only in development/test)'
+    );
+  }
 
   let shuttingDown = false;
   const shutdown = async (signal: string) => {
@@ -12,7 +34,10 @@ async function main(): Promise<void> {
     app.log.info({ signal }, 'Graceful shutdown initiated');
     try {
       await app.close();
-      app.log.info('HTTP server closed cleanly');
+      if (dbHandle) {
+        await dbHandle.close();
+      }
+      app.log.info('Server and database connections closed cleanly');
       process.exit(0);
     } catch (err) {
       app.log.error({ err }, 'Error during graceful shutdown');
