@@ -1,14 +1,29 @@
 import { randomUUID } from 'node:crypto';
+import cookie from '@fastify/cookie';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { AppConfig } from './platform/config.js';
 import { registerErrorHandlers } from './platform/errors.js';
 import { buildLoggerOptions } from './platform/logger.js';
 import type { ReadinessCheck } from './platform/readiness.js';
 import { registerHealthRoutes } from './modules/health/health.routes.js';
+import { registerAuthRoutes } from './modules/auth/auth.routes.js';
+import { AuthService } from './modules/auth/auth.service.js';
+import { InMemoryAuthRepository } from './modules/auth/memory-repository.js';
+import type {
+  AuthRepository,
+  EmailProvider,
+  SmsProvider,
+  TurnstileVerifier
+} from './modules/auth/ports.js';
+import { createProviders } from './modules/auth/providers.js';
 
 export interface BuildAppOptions {
   config: AppConfig;
   readinessChecks?: Record<string, ReadinessCheck>;
+  authRepository?: AuthRepository;
+  emailProvider?: EmailProvider;
+  smsProvider?: SmsProvider;
+  turnstileVerifier?: TurnstileVerifier;
 }
 
 /**
@@ -28,6 +43,8 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     }
   });
 
+  await app.register(cookie);
+
   // Echo correlation ID & baseline security headers on every API response.
   app.addHook('onSend', async (req, reply, payload) => {
     void reply.header('x-request-id', req.id);
@@ -46,6 +63,17 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     config: options.config,
     readinessChecks: options.readinessChecks
   });
+
+  const defaultProviders = createProviders(options.config, app.log);
+  const authService = new AuthService(
+    options.authRepository ?? new InMemoryAuthRepository(),
+    options.config,
+    options.emailProvider ?? defaultProviders.emailProvider,
+    options.smsProvider ?? defaultProviders.smsProvider,
+    options.turnstileVerifier ?? defaultProviders.turnstileVerifier
+  );
+
+  await registerAuthRoutes(app, authService, options.config);
 
   return app;
 }

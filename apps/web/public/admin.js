@@ -16,14 +16,42 @@ const formatDate = (isoString) => {
   });
 };
 
-// Check authentication state
-const checkAuth = () => {
-  const logged = sessionStorage.getItem('kalrion_admin_logged') === 'true';
+let adminOtpStep = 'request';
+
+const setLoginFeedback = (errorText, statusText) => {
+  const errorMsg = document.getElementById('login-error-msg');
+  const statusMsg = document.getElementById('login-status-msg');
+  if (errorMsg) {
+    errorMsg.textContent = errorText || '';
+    errorMsg.style.display = errorText ? 'block' : 'none';
+  }
+  if (statusMsg) {
+    statusMsg.textContent = statusText || '';
+    statusMsg.style.display = statusText ? 'block' : 'none';
+  }
+};
+
+// Check authentication state strictly against server-side HttpOnly session
+const checkAuth = async () => {
   const loginSec = document.getElementById('login-section');
   const dashSec = document.getElementById('dashboard-section');
   const userInfo = document.getElementById('admin-user-info');
 
-  if (logged) {
+  let isAdmin = false;
+  try {
+    const res = await fetch('/api/v1/auth/me', { credentials: 'include' });
+    if (res.ok) {
+      const data = await res.json();
+      isAdmin = Boolean(data && data.user && data.user.role === 'admin');
+      if (!isAdmin) {
+        setLoginFeedback('Signed in, but this account does not have admin access.');
+      }
+    }
+  } catch {
+    setLoginFeedback('Unable to reach auth API. Start @kalrion/api to sign in.');
+  }
+
+  if (isAdmin) {
     if (loginSec) loginSec.style.display = 'none';
     if (dashSec) dashSec.style.display = 'block';
     if (userInfo) userInfo.style.display = 'flex';
@@ -35,21 +63,76 @@ const checkAuth = () => {
   }
 };
 
-// Handle Login Submission
-const handleLogin = (e) => {
+// Handle Passwordless Admin Email OTP Sign-In
+const handleLogin = async (e) => {
   e.preventDefault();
-  const user = document.getElementById('login-username').value.trim();
-  const pass = document.getElementById('login-password').value.trim();
-  const errorMsg = document.getElementById('login-error-msg');
+  const emailInput = document.getElementById('login-email');
+  const otpGroup = document.getElementById('login-otp-group');
+  const otpInput = document.getElementById('login-otp');
+  const submitBtn = document.getElementById('login-submit-btn');
 
-  // Accept admin/admin or admin/kalrion2026
-  if (user === 'admin' && (pass === 'admin' || pass === 'kalrion2026')) {
-    sessionStorage.setItem('kalrion_admin_logged', 'true');
-    if (errorMsg) errorMsg.style.display = 'none';
+  const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
+  if (!email) {
+    setLoginFeedback('Please enter your admin email address.');
+    return;
+  }
+
+  if (submitBtn) submitBtn.disabled = true;
+  setLoginFeedback('', '');
+
+  try {
+    if (adminOtpStep === 'request') {
+      const res = await fetch('/api/v1/auth/email/request-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setLoginFeedback((data.error && data.error.message) || 'Failed to send verification code.');
+        return;
+      }
+      adminOtpStep = 'verify';
+      if (otpGroup) otpGroup.style.display = 'block';
+      if (otpInput) {
+        otpInput.required = true;
+        otpInput.focus();
+      }
+      if (submitBtn) submitBtn.textContent = 'Verify & Sign In';
+      setLoginFeedback('', data.message || 'If eligible, a 6-digit code has been sent.');
+      return;
+    }
+
+    const code = otpInput ? otpInput.value.trim() : '';
+    const res = await fetch('/api/v1/auth/email/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ email, code })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setLoginFeedback((data.error && data.error.message) || 'Invalid or expired code.');
+      return;
+    }
+    if (!data.user || data.user.role !== 'admin') {
+      setLoginFeedback('This verified account does not have admin privileges.');
+      return;
+    }
+    adminOtpStep = 'request';
+    if (otpGroup) otpGroup.style.display = 'none';
+    if (otpInput) {
+      otpInput.required = false;
+      otpInput.value = '';
+    }
+    if (submitBtn) submitBtn.textContent = 'Send Verification Code';
     document.getElementById('admin-login-form').reset();
-    checkAuth();
-  } else {
-    if (errorMsg) errorMsg.style.display = 'block';
+    await checkAuth();
+  } catch {
+    setLoginFeedback('Network error contacting authentication server.');
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
   }
 };
 
@@ -337,9 +420,12 @@ const setupAdminEvents = () => {
 
   const logoutBtn = document.getElementById('admin-logout-btn');
   if (logoutBtn) {
-    logoutBtn.addEventListener('click', () => {
-      sessionStorage.removeItem('kalrion_admin_logged');
-      checkAuth();
+    logoutBtn.addEventListener('click', async () => {
+      try {
+        await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' });
+      } finally {
+        await checkAuth();
+      }
     });
   }
 

@@ -7,7 +7,8 @@ const ROUTES = [
   { path: '/gold.html', titleContains: 'Gold' },
   { path: '/tax.html', titleContains: 'Tax' },
   { path: '/shop.html', titleContains: 'Book Shop' },
-  { path: '/admin.html', titleContains: 'Admin CRM' }
+  { path: '/admin.html', titleContains: 'Admin CRM' },
+  { path: '/login.html', titleContains: 'Sign In' }
 ];
 
 for (const route of ROUTES) {

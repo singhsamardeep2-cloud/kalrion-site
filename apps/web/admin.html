@@ -196,25 +196,25 @@
 
     <main class="admin-container">
       
-      <!-- Login View -->
+      <!-- Login View (Server-verified Email OTP — Phase 2 RBAC) -->
       <section id="login-section" class="login-panel-card">
         <div style="background: linear-gradient(135deg, var(--primary), var(--primary-dark)); padding: 24px; text-align: center; border-bottom: 3px solid var(--accent);">
-          <h3 style="color: var(--accent-light); margin: 0; font-family: 'Outfit', sans-serif;">Admin CRM Login</h3>
-          <p style="margin: 5px 0 0 0; color: #c9ded5; font-size: 0.85rem;">Access customer leads and insights panel</p>
+          <h3 style="color: var(--accent-light); margin: 0; font-family: 'Outfit', sans-serif;">Admin CRM Sign In</h3>
+          <p style="margin: 5px 0 0 0; color: #c9ded5; font-size: 0.85rem;">Passwordless 6-digit Email OTP &bull; Server-enforced RBAC</p>
         </div>
         <form id="admin-login-form" style="padding: 24px; display: flex; flex-direction: column; gap: 16px;">
           <div class="input-group" style="display: block;">
-            <label class="input-label" for="login-username">Username</label>
-            <input type="text" id="login-username" class="crm-filter-input" style="width: 100%; box-sizing: border-box;" required placeholder="Enter username" />
+            <label class="input-label" for="login-email">Admin Email</label>
+            <input type="email" id="login-email" class="crm-filter-input" style="width: 100%; box-sizing: border-box;" required autocomplete="email" placeholder="admin@kalrion.in" />
           </div>
-          <div class="input-group" style="display: block;">
-            <label class="input-label" for="login-password">Password</label>
-            <input type="password" id="login-password" class="crm-filter-input" style="width: 100%; box-sizing: border-box;" required placeholder="Enter password" />
+          <div class="input-group" id="login-otp-group" style="display: none;">
+            <label class="input-label" for="login-otp">6-Digit Verification Code</label>
+            <input type="text" id="login-otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" class="crm-filter-input" style="width: 100%; box-sizing: border-box; letter-spacing: 0.25em; font-weight: 700;" autocomplete="one-time-code" placeholder="000000" />
           </div>
-          <div id="login-error-msg" style="color: var(--error); font-size: 0.8rem; font-weight: 700; display: none; text-align: center; margin-top: 5px;">
-            ❌ Invalid username or password! Please try again.
-          </div>
-          <button type="submit" class="button primary" style="width: 100%; margin-top: 10px; background: var(--primary-dark);">Authenticate Access</button>
+          <div id="login-status-msg" style="color: var(--primary-dark); font-size: 0.8rem; font-weight: 600; display: none; text-align: center;"></div>
+          <div id="login-error-msg" style="color: var(--error); font-size: 0.8rem; font-weight: 700; display: none; text-align: center; margin-top: 2px;"></div>
+          <button type="submit" id="login-submit-btn" class="button primary" style="width: 100%; margin-top: 6px; background: var(--primary-dark);">Send Verification Code</button>
+          <a href="login.html" style="text-align: center; font-size: 0.8rem; color: var(--primary-dark); text-decoration: underline;">Customer Sign In (Email or +91 Mobile OTP)</a>
         </form>
       </section>
 
