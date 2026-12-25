@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 # Multi-stage production container for @kalrion/api (Cloud Run ready)
 
-FROM node:22-alpine AS base
+FROM node:26-alpine AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 RUN corepack enable
@@ -23,7 +23,7 @@ RUN pnpm --filter @kalrion/contracts build && pnpm --filter @kalrion/api build
 RUN pnpm --filter @kalrion/api deploy --legacy --prod /prod/api
 
 # 3. Minimal non-root runtime image
-FROM node:22-alpine AS runtime
+FROM node:26-alpine AS runtime
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
 ENV PORT=8080
