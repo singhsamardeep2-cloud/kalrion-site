@@ -163,6 +163,31 @@ export type AuditLogsResponse = z.infer<typeof AuditLogsResponseSchema>;
 export const LeadStatusSchema = z.enum(['new', 'contacted', 'qualified', 'closed']);
 export type LeadStatus = z.infer<typeof LeadStatusSchema>;
 
+/**
+ * Explicit lead status transition rules (state machine).
+ */
+export const ALLOWED_LEAD_TRANSITIONS: Record<LeadStatus, ReadonlyArray<LeadStatus>> = {
+  new: ['contacted', 'qualified', 'closed'],
+  contacted: ['new', 'qualified', 'closed'],
+  qualified: ['contacted', 'closed'],
+  closed: ['new', 'contacted']
+};
+
+export function canTransitionLeadStatus(from: LeadStatus, to: LeadStatus): boolean {
+  if (from === to) return true;
+  return ALLOWED_LEAD_TRANSITIONS[from].includes(to);
+}
+
+/**
+ * Neutralizes CSV/Excel formula injection (OWASP CWE-1236) before quoting.
+ */
+export function sanitizeCsvCell(value: string | null | undefined): string {
+  const raw = String(value ?? '');
+  const trimmed = raw.replace(/\r?\n/g, ' ');
+  const neutralized = /^[=+\-@\t\r]/.test(trimmed) ? `'${trimmed}` : trimmed;
+  return `"${neutralized.replace(/"/g, '""')}"`;
+}
+
 export const CreateLeadSchema = z.object({
   page: z.string().trim().min(1).max(120),
   actionType: z.string().trim().min(1).max(80),
@@ -172,3 +197,46 @@ export const CreateLeadSchema = z.object({
   contactPhone: IndianMobileSchema.optional()
 });
 export type CreateLeadInput = z.infer<typeof CreateLeadSchema>;
+
+export const UpdateLeadStatusSchema = z.object({
+  status: LeadStatusSchema
+});
+export type UpdateLeadStatusInput = z.infer<typeof UpdateLeadStatusSchema>;
+
+export const LeadRecordSchema = z.object({
+  id: z.string().uuid(),
+  page: z.string(),
+  actionType: z.string(),
+  details: z.string(),
+  contactName: z.string().nullable(),
+  contactEmail: z.string().nullable(),
+  contactPhone: z.string().nullable(),
+  status: LeadStatusSchema,
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime()
+});
+export type LeadRecord = z.infer<typeof LeadRecordSchema>;
+
+export const LeadMetricsSchema = z.object({
+  total: z.number().int().nonnegative(),
+  whatsappCount: z.number().int().nonnegative(),
+  callCount: z.number().int().nonnegative(),
+  popularSource: z.string(),
+  sourceCounts: z.record(z.string(), z.number().int().nonnegative()),
+  dailyCounts: z.array(
+    z.object({
+      date: z.string(),
+      count: z.number().int().nonnegative()
+    })
+  )
+});
+export type LeadMetrics = z.infer<typeof LeadMetricsSchema>;
+
+export const LeadListResponseSchema = z.object({
+  items: z.array(LeadRecordSchema),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+  offset: z.number().int().nonnegative(),
+  metrics: LeadMetricsSchema
+});
+export type LeadListResponse = z.infer<typeof LeadListResponseSchema>;

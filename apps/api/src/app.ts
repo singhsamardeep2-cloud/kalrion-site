@@ -16,11 +16,16 @@ import type {
   TurnstileVerifier
 } from './modules/auth/ports.js';
 import { createProviders } from './modules/auth/providers.js';
+import { registerLeadsRoutes } from './modules/leads/leads.routes.js';
+import { LeadsService } from './modules/leads/leads.service.js';
+import { InMemoryLeadsRepository } from './modules/leads/memory-repository.js';
+import type { LeadsRepository } from './modules/leads/ports.js';
 
 export interface BuildAppOptions {
   config: AppConfig;
   readinessChecks?: Record<string, ReadinessCheck>;
   authRepository?: AuthRepository;
+  leadsRepository?: LeadsRepository;
   emailProvider?: EmailProvider;
   smsProvider?: SmsProvider;
   turnstileVerifier?: TurnstileVerifier;
@@ -64,16 +69,20 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     readinessChecks: options.readinessChecks
   });
 
+  const authRepo = options.authRepository ?? new InMemoryAuthRepository();
+  const leadsRepo = options.leadsRepository ?? new InMemoryLeadsRepository();
   const defaultProviders = createProviders(options.config, app.log);
   const authService = new AuthService(
-    options.authRepository ?? new InMemoryAuthRepository(),
+    authRepo,
     options.config,
     options.emailProvider ?? defaultProviders.emailProvider,
     options.smsProvider ?? defaultProviders.smsProvider,
     options.turnstileVerifier ?? defaultProviders.turnstileVerifier
   );
+  const leadsService = new LeadsService(leadsRepo, authRepo);
 
   await registerAuthRoutes(app, authService, options.config);
+  await registerLeadsRoutes(app, leadsService, authService, options.config);
 
   return app;
 }

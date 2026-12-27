@@ -1,7 +1,7 @@
-# Leads / CRM Module (Phase 3)
+# Leads / CRM Module (Phase 3 — Implemented)
 
-Will migrate `crm-logger.js` browser `localStorage` persistence behind:
-- `POST /api/v1/leads` (rate-limited, Zod-validated)
-- `GET /api/v1/admin/leads` (paginated, admin RBAC)
-- `PATCH /api/v1/admin/leads/:id` (state-machine validated)
-- Safe CSV export (formula-injection protected)
+Migrates `crm-logger.js` and `admin.js` off browser `localStorage`:
+- `POST /api/v1/leads` — public, rate-limited (30/hr per IP), Zod-validated, `Idempotency-Key` deduplication
+- `GET  /api/v1/admin/leads` — admin RBAC, server-side search/filter/pagination, summary metrics
+- `PATCH /api/v1/admin/leads/:id` — admin RBAC, explicit status state machine, audited
+- `GET  /api/v1/admin/leads/export` — admin RBAC, formula-injection-safe CSV download (`CWE-1236`), audited

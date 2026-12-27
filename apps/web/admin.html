@@ -228,15 +228,16 @@
             <p style="margin: 2px 0 0 0; color: var(--muted); font-size: 0.85rem;">Track real-time customer calculator conversions and link enquiries.</p>
           </div>
           <div style="display: flex; gap: 10px;">
-            <button class="button secondary" id="crm-export-btn" style="min-height: auto; padding: 8px 16px; font-size: 0.85rem;">📥 Export CSV Sheet</button>
-            <button class="button secondary" id="crm-clear-btn" style="min-height: auto; padding: 8px 16px; font-size: 0.85rem; border-color: var(--error); color: var(--error);">🗑️ Reset CRM Data</button>
+            <button class="button secondary" id="crm-export-btn" style="min-height: auto; padding: 8px 16px; font-size: 0.85rem;">📥 Export Safe CSV</button>
+            <button class="button secondary" id="crm-refresh-btn" style="min-height: auto; padding: 8px 16px; font-size: 0.85rem;">🔄 Refresh Feed</button>
           </div>
         </div>
 
         <!-- Admin navigation tabs -->
         <div class="admin-tabs">
-          <button class="admin-tab-btn active" onclick="switchAdminTab('leads-tab')">📊 Enquiry Feed</button>
-          <button class="admin-tab-btn" onclick="switchAdminTab('marketing-tab')">💡 AI Marketing Hub</button>
+          <button class="admin-tab-btn active" data-tab="leads-tab" onclick="switchAdminTab('leads-tab')">📊 Enquiry Feed</button>
+          <button class="admin-tab-btn" data-tab="audit-tab" onclick="switchAdminTab('audit-tab')">🛡️ Audit Logs</button>
+          <button class="admin-tab-btn" data-tab="marketing-tab" onclick="switchAdminTab('marketing-tab')">💡 AI Marketing Hub</button>
         </div>
 
         <!-- Tab 1: Enquiry Feed -->
@@ -295,6 +296,13 @@
                 <option value="Form Submit">Form Submit</option>
                 <option value="Order Placed">Order Placed</option>
               </select>
+              <select id="crm-status-filter" class="crm-filter-input">
+                <option value="all">All Statuses</option>
+                <option value="new">New</option>
+                <option value="contacted">Contacted</option>
+                <option value="qualified">Qualified</option>
+                <option value="closed">Closed</option>
+              </select>
             </div>
 
             <!-- Leads Table -->
@@ -341,7 +349,31 @@
         </div>
         </div> <!-- End of Tab 1 Leads Tab -->
 
-        <!-- Tab 2: AI Marketing Factory -->
+        <!-- Tab 2: Security Audit Logs -->
+        <div id="audit-tab" class="tab-content-panel">
+          <div class="crm-leads-section">
+            <h3 style="margin-top: 0; font-family: 'Outfit', sans-serif; color: var(--primary-dark); font-size: 1.15rem; border-bottom: 2px solid var(--cream); padding-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+              <span>Security &amp; Admin Audit Logs</span>
+              <button class="button secondary" id="audit-refresh-btn" style="min-height: auto; padding: 6px 12px; font-size: 0.78rem;">🔄 Refresh Logs</button>
+            </h3>
+            <div class="crm-table-wrapper">
+              <table class="crm-table" id="audit-table">
+                <thead>
+                  <tr>
+                    <th style="width: 18%;">Timestamp</th>
+                    <th style="width: 24%;">Event</th>
+                    <th style="width: 16%;">Actor</th>
+                    <th style="width: 14%;">IP</th>
+                    <th style="width: 28%;">Metadata</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: AI Marketing Factory -->
         <div id="marketing-tab" class="tab-content-panel">
           <div class="marketing-grid">
             <div class="marketing-header-row">
