@@ -14,6 +14,7 @@ export const userRoleEnum = pgEnum('user_role', ['customer', 'admin']);
 export const userStatusEnum = pgEnum('user_status', ['active', 'suspended']);
 export const authProviderEnum = pgEnum('auth_provider', ['email_otp', 'phone_otp', 'google']);
 export const otpChannelEnum = pgEnum('otp_channel', ['email', 'sms']);
+export const leadStatusEnum = pgEnum('lead_status', ['new', 'contacted', 'qualified', 'closed']);
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -101,5 +102,29 @@ export const auditLogs = pgTable(
     index('audit_logs_created_at_idx').on(table.createdAt),
     index('audit_logs_event_idx').on(table.event),
     index('audit_logs_actor_idx').on(table.actorUserId)
+  ]
+);
+
+export const leads = pgTable(
+  'leads',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    page: text('page').notNull(),
+    actionType: text('action_type').notNull(),
+    details: text('details').notNull(),
+    contactName: text('contact_name'),
+    contactEmail: text('contact_email'),
+    contactPhone: text('contact_phone'),
+    status: leadStatusEnum('status').notNull().default('new'),
+    sourceIp: text('source_ip'),
+    idempotencyKey: text('idempotency_key'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    uniqueIndex('leads_idempotency_key_uidx').on(table.idempotencyKey),
+    index('leads_created_at_idx').on(table.createdAt),
+    index('leads_status_idx').on(table.status),
+    index('leads_page_idx').on(table.page)
   ]
 );

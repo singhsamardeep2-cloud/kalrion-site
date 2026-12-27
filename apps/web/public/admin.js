@@ -136,34 +136,65 @@ const handleLogin = async (e) => {
   }
 };
 
-// Toggle Lead Status
-const toggleLeadStatus = (leadId) => {
+// Server-backed leads cache (hydrated strictly from /api/v1/admin/leads)
+let cachedLeads = [];
+let cachedMetrics = null;
+let searchDebounceTimer = null;
+
+// Safe empty-state row helper (never uses innerHTML for untrusted data)
+const renderEmptyRow = (tableBody, colspan, text) => {
+  tableBody.textContent = '';
+  const tr = document.createElement('tr');
+  const td = document.createElement('td');
+  td.colSpan = colspan;
+  td.style.textAlign = 'center';
+  td.style.color = 'var(--muted)';
+  td.style.padding = '30px';
+  td.textContent = text;
+  tr.appendChild(td);
+  tableBody.appendChild(tr);
+};
+
+// Update Lead Status via API (state-machine validated & audited server-side)
+const updateLeadStatus = async (leadId, nextStatus) => {
   try {
-    const leads = JSON.parse(localStorage.getItem(CRM_STORAGE_KEY)) || [];
-    const leadIndex = leads.findIndex(l => l.id === leadId);
-    if (leadIndex > -1) {
-      leads[leadIndex].status = leads[leadIndex].status === 'New' ? 'Contacted' : 'New';
-      localStorage.setItem(CRM_STORAGE_KEY, JSON.stringify(leads));
-      renderLeads();
-      updateMetrics();
+    const res = await fetch(`/api/v1/admin/leads/${encodeURIComponent(leadId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ status: nextStatus })
+    });
+    if (res.status === 401 || res.status === 403) {
+      await checkAuth();
+      return;
     }
-  } catch (e) {
-    console.error("Error toggling lead status", e);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      showNotification((err.error && err.error.message) || 'Failed to update status.');
+      return;
+    }
+    await loadLeadsFromApi();
+    showNotification(`Lead marked as ${nextStatus}.`);
+  } catch {
+    showNotification('Network error updating lead status.');
   }
 };
 
-// Update Metrics Row
+// Update Metrics Row from server-computed aggregates
 const updateMetrics = () => {
-  const leads = JSON.parse(localStorage.getItem(CRM_STORAGE_KEY)) || [];
-  const total = leads.length;
+  const metrics = cachedMetrics || {
+    total: 0,
+    whatsappCount: 0,
+    callCount: 0,
+    popularSource: 'N/A'
+  };
+  const total = metrics.total || 0;
+  const waCount = metrics.whatsappCount || 0;
+  const callCount = metrics.callCount || 0;
 
-  document.getElementById('metric-total-leads').textContent = total;
-
-  const waCount = leads.filter(l => l.actionType === 'WhatsApp Click').length;
-  const callCount = leads.filter(l => l.actionType === 'Call Click').length;
-
-  document.getElementById('metric-wa-leads').textContent = waCount;
-  document.getElementById('metric-call-leads').textContent = callCount;
+  document.getElementById('metric-total-leads').textContent = String(total);
+  document.getElementById('metric-wa-leads').textContent = String(waCount);
+  document.getElementById('metric-call-leads').textContent = String(callCount);
 
   const waPercent = total > 0 ? Math.round((waCount / total) * 100) : 0;
   const callPercent = total > 0 ? Math.round((callCount / total) * 100) : 0;
@@ -171,119 +202,134 @@ const updateMetrics = () => {
   document.getElementById('metric-wa-percent').textContent = `${waPercent}% of total`;
   document.getElementById('metric-call-percent').textContent = `${callPercent}% of total`;
 
-  // Calculate Popular Source Page
-  if (total > 0) {
-    const pageCounts = {};
-    leads.forEach(l => {
-      pageCounts[l.page] = (pageCounts[l.page] || 0) + 1;
-    });
-    let maxPage = 'N/A';
-    let maxCount = 0;
-    Object.keys(pageCounts).forEach(page => {
-      if (pageCounts[page] > maxCount) {
-        maxCount = pageCounts[page];
-        maxPage = page;
-      }
-    });
-    const pageName = (maxPage && typeof maxPage === 'string') ? maxPage.split(' - ')[0] : 'N/A';
-    document.getElementById('metric-popular-source').textContent = pageName;
-  } else {
-    document.getElementById('metric-popular-source').textContent = 'N/A';
-  }
+  const popular = metrics.popularSource ? String(metrics.popularSource).split(' - ')[0] : 'N/A';
+  document.getElementById('metric-popular-source').textContent = popular;
 };
 
-// Filter and Render Leads Feed
+// Render Leads Feed strictly with textContent DOM nodes (XSS-safe)
 const renderLeads = () => {
-  const leads = JSON.parse(localStorage.getItem(CRM_STORAGE_KEY)) || [];
   const tableBody = document.getElementById('leads-table-body');
-  
   if (!tableBody) return;
-  tableBody.innerHTML = '';
+  tableBody.textContent = '';
 
-  // Get filter inputs
-  const searchQuery = document.getElementById('crm-search-filter').value.toLowerCase();
-  const sourceFilter = document.getElementById('crm-source-filter').value;
-  const actionFilter = document.getElementById('crm-action-filter').value;
+  const countBadge = document.getElementById('crm-active-leads-count');
+  if (countBadge) countBadge.textContent = `${cachedLeads.length} matches`;
 
-  const filteredLeads = leads.filter(lead => {
-    const detailsVal = lead.details || '';
-    const pageVal = lead.page || '';
-    const matchesSearch = detailsVal.toLowerCase().includes(searchQuery) || pageVal.toLowerCase().includes(searchQuery);
-    const matchesSource = sourceFilter === 'all' || lead.page === sourceFilter;
-    const matchesAction = actionFilter === 'all' || lead.actionType === actionFilter;
-    return matchesSearch && matchesSource && matchesAction;
-  });
-
-  document.getElementById('crm-active-leads-count').textContent = `${filteredLeads.length} matches`;
-
-  if (filteredLeads.length === 0) {
-    tableBody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--muted); padding: 30px;">No matching enquiries found in log.</td></tr>`;
+  if (cachedLeads.length === 0) {
+    renderEmptyRow(tableBody, 5, 'No matching enquiries found on server.');
     return;
   }
 
-  filteredLeads.forEach(lead => {
+  cachedLeads.forEach((lead) => {
     const tr = document.createElement('tr');
-    
-    const dateStr = formatDate(lead.timestamp);
-    const statusClass = lead.status.toLowerCase();
-    const actionText = lead.actionType;
-    
-    tr.innerHTML = `
-      <td><strong>${dateStr.split(',')[0]}</strong><br/><small style="color: var(--muted);">${dateStr.split(',')[1] || ''}</small></td>
-      <td><span style="font-weight:700; color: var(--primary-dark);">${lead.page}</span></td>
-      <td><span style="font-weight:600; color: ${actionText.includes('Call') ? 'var(--accent-dark)' : 'var(--primary)'}">${actionText}</span></td>
-      <td><code style="background: var(--paper); padding: 4px 8px; border-radius: 4px; font-size: 0.76rem; display: block; border: 1px solid var(--line); white-space: pre-wrap; line-height: 1.4;">${lead.details}</code></td>
-      <td style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start;">
-        <span class="status-badge ${statusClass}">${lead.status}</span>
-        <button class="status-btn" onclick="toggleLeadStatus('${lead.id}')">Toggle Status</button>
-        <button class="status-btn" onclick="openReplyModal('${lead.id}')" style="border-color: var(--primary); color: var(--primary); background: var(--cream);">💬 Draft Reply</button>
-      </td>
-    `;
+
+    // Date & Time cell
+    const dateTd = document.createElement('td');
+    const dateStr = formatDate(lead.createdAt);
+    const [datePart = '', timePart = ''] = dateStr.split(',');
+    const dateStrong = document.createElement('strong');
+    dateStrong.textContent = datePart;
+    const br = document.createElement('br');
+    const timeSmall = document.createElement('small');
+    timeSmall.style.color = 'var(--muted)';
+    timeSmall.textContent = timePart.trim();
+    dateTd.append(dateStrong, br, timeSmall);
+
+    // Page Source cell
+    const pageTd = document.createElement('td');
+    const pageSpan = document.createElement('span');
+    pageSpan.style.fontWeight = '700';
+    pageSpan.style.color = 'var(--primary-dark)';
+    pageSpan.textContent = lead.page;
+    pageTd.appendChild(pageSpan);
+
+    // Action cell
+    const actionTd = document.createElement('td');
+    const actionSpan = document.createElement('span');
+    actionSpan.style.fontWeight = '600';
+    actionSpan.style.color = lead.actionType.includes('Call')
+      ? 'var(--accent-dark)'
+      : 'var(--primary)';
+    actionSpan.textContent = lead.actionType;
+    actionTd.appendChild(actionSpan);
+
+    // Details cell (safe textContent inside <code>)
+    const detailsTd = document.createElement('td');
+    const codeEl = document.createElement('code');
+    codeEl.style.background = 'var(--paper)';
+    codeEl.style.padding = '4px 8px';
+    codeEl.style.borderRadius = '4px';
+    codeEl.style.fontSize = '0.76rem';
+    codeEl.style.display = 'block';
+    codeEl.style.border = '1px solid var(--line)';
+    codeEl.style.whiteSpace = 'pre-wrap';
+    codeEl.style.lineHeight = '1.4';
+    codeEl.textContent = lead.details;
+    detailsTd.appendChild(codeEl);
+
+    // Status & Actions cell
+    const statusTd = document.createElement('td');
+    statusTd.style.display = 'flex';
+    statusTd.style.flexDirection = 'column';
+    statusTd.style.gap = '6px';
+    statusTd.style.alignItems = 'flex-start';
+
+    const badge = document.createElement('span');
+    badge.className = `status-badge ${lead.status}`;
+    badge.textContent = lead.status;
+
+    const statusSelect = document.createElement('select');
+    statusSelect.className = 'status-btn';
+    statusSelect.setAttribute('aria-label', 'Update lead status');
+    ['new', 'contacted', 'qualified', 'closed'].forEach((s) => {
+      const opt = document.createElement('option');
+      opt.value = s;
+      opt.textContent = s.charAt(0).toUpperCase() + s.slice(1);
+      opt.selected = lead.status === s;
+      statusSelect.appendChild(opt);
+    });
+    statusSelect.addEventListener('change', () => {
+      void updateLeadStatus(lead.id, statusSelect.value);
+    });
+
+    const replyBtn = document.createElement('button');
+    replyBtn.type = 'button';
+    replyBtn.className = 'status-btn';
+    replyBtn.style.borderColor = 'var(--primary)';
+    replyBtn.style.color = 'var(--primary)';
+    replyBtn.style.background = 'var(--cream)';
+    replyBtn.textContent = '💬 Draft Reply';
+    replyBtn.addEventListener('click', () => window.openReplyModal(lead.id));
+
+    statusTd.append(badge, statusSelect, replyBtn);
+    tr.append(dateTd, pageTd, actionTd, detailsTd, statusTd);
     tableBody.appendChild(tr);
   });
 };
 
-// Render Chart.js Analytics Diagrams
+// Render Chart.js Analytics Diagrams from server-computed metrics
 const renderAnalyticsCharts = () => {
-  if (typeof Chart === 'undefined') {
-    console.warn("Kalrion CRM: Chart.js library is not loaded. Skipping chart rendering.");
-    return;
-  }
-  const leads = JSON.parse(localStorage.getItem(CRM_STORAGE_KEY)) || [];
+  if (typeof Chart === 'undefined' || !cachedMetrics) return;
 
-  // 1. Source Breakup Chart
-  const sources = {
-    'Home Page': 0,
-    'Loan EMI Calculator': 0,
-    'SIP Growth Planner': 0,
-    'Gold Tracker': 0,
-    'Tax Planner': 0,
-    'Book Shop': 0
-  };
-
-  leads.forEach(l => {
-    // Group sub-pages together
-    let key = l.page;
-    if (key.includes('Home Page')) key = 'Home Page';
-    if (sources.hasOwnProperty(key)) {
-      sources[key]++;
-    }
-  });
+  const sourceCounts = cachedMetrics.sourceCounts || {};
+  const sourceLabels = Object.keys(sourceCounts);
+  const sourceValues = Object.values(sourceCounts);
 
   const sourceCtx = document.getElementById('sourceSplitChart');
   if (sourceCtx) {
     if (sourceChart) sourceChart.destroy();
-    
     sourceChart = new Chart(sourceCtx, {
       type: 'doughnut',
       data: {
-        labels: ['Home Page', 'Loans', 'SIP', 'Gold', 'Tax', 'Book Shop'],
-        datasets: [{
-          data: Object.values(sources),
-          backgroundColor: ['#4A5D54', '#D4AF37', '#AA820A', '#166D4C', '#0A4D34', '#7f5a04'],
-          borderWidth: 1.5,
-          borderColor: '#ffffff'
-        }]
+        labels: sourceLabels.length > 0 ? sourceLabels : ['No Data'],
+        datasets: [
+          {
+            data: sourceValues.length > 0 ? sourceValues : [1],
+            backgroundColor: ['#4A5D54', '#D4AF37', '#AA820A', '#166D4C', '#0A4D34', '#7f5a04'],
+            borderWidth: 1.5,
+            borderColor: '#ffffff'
+          }
+        ]
       },
       options: {
         responsive: true,
@@ -299,37 +345,28 @@ const renderAnalyticsCharts = () => {
     });
   }
 
-  // 2. Daily Timeline Timeline Chart (Last 7 Days)
-  const days = {};
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const dateStr = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
-    days[dateStr] = 0;
-  }
-
-  leads.forEach(l => {
-    const dateStr = new Date(l.timestamp).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
-    if (days.hasOwnProperty(dateStr)) {
-      days[dateStr]++;
-    }
-  });
-
+  const daily = cachedMetrics.dailyCounts || [];
   const timelineCtx = document.getElementById('timelineChart');
   if (timelineCtx) {
     if (timelineChart) timelineChart.destroy();
-
     timelineChart = new Chart(timelineCtx, {
       type: 'bar',
       data: {
-        labels: Object.keys(days),
-        datasets: [{
-          label: 'Total Leads',
-          data: Object.values(days),
-          backgroundColor: '#0A4D34',
-          borderRadius: 4,
-          barThickness: 18
-        }]
+        labels: daily.map((d) =>
+          new Date(`${d.date}T00:00:00Z`).toLocaleDateString('en-IN', {
+            day: '2-digit',
+            month: 'short'
+          })
+        ),
+        datasets: [
+          {
+            label: 'Total Leads',
+            data: daily.map((d) => d.count),
+            backgroundColor: '#0A4D34',
+            borderRadius: 4,
+            barThickness: 18
+          }
+        ]
       },
       options: {
         responsive: true,
@@ -340,10 +377,7 @@ const renderAnalyticsCharts = () => {
         scales: {
           y: {
             grid: { color: '#E1E8E5' },
-            ticks: {
-              stepSize: 1,
-              font: { size: 8, family: 'Plus Jakarta Sans' }
-            }
+            ticks: { stepSize: 1, font: { size: 8, family: 'Plus Jakarta Sans' } }
           },
           x: {
             grid: { display: false },
@@ -355,60 +389,126 @@ const renderAnalyticsCharts = () => {
   }
 };
 
-// Export leads to CSV Sheet
-const exportToCSV = () => {
-  const leads = JSON.parse(localStorage.getItem(CRM_STORAGE_KEY)) || [];
-  if (leads.length === 0) {
-    alert("CRM is empty. No data to export.");
-    return;
+// Fetch leads & metrics from server API with filters
+const loadLeadsFromApi = async () => {
+  const tableBody = document.getElementById('leads-table-body');
+  const params = new URLSearchParams({ limit: '100', offset: '0' });
+
+  const searchVal = (document.getElementById('crm-search-filter')?.value || '').trim();
+  const sourceVal = document.getElementById('crm-source-filter')?.value || 'all';
+  const actionVal = document.getElementById('crm-action-filter')?.value || 'all';
+  const statusVal = document.getElementById('crm-status-filter')?.value || 'all';
+
+  if (searchVal) params.set('search', searchVal);
+  if (sourceVal !== 'all') params.set('page', sourceVal);
+  if (actionVal !== 'all') params.set('actionType', actionVal);
+  if (statusVal !== 'all') params.set('status', statusVal);
+
+  try {
+    const res = await fetch(`/api/v1/admin/leads?${params.toString()}`, {
+      credentials: 'include'
+    });
+    if (res.status === 401 || res.status === 403) {
+      await checkAuth();
+      return;
+    }
+    if (!res.ok) {
+      if (tableBody) renderEmptyRow(tableBody, 5, 'Failed to load leads from API.');
+      return;
+    }
+    const data = await res.json();
+    cachedLeads = Array.isArray(data.items) ? data.items : [];
+    cachedMetrics = data.metrics || null;
+    updateMetrics();
+    renderLeads();
+    renderAnalyticsCharts();
+  } catch {
+    if (tableBody) renderEmptyRow(tableBody, 5, 'Unable to reach CRM API.');
   }
-
-  let csvContent = "data:text/csv;charset=utf-8,";
-  csvContent += "Lead ID,Date & Time,Page Source,Action Type,Enquiry Details,Status\n";
-
-  leads.forEach(l => {
-    const detailsStr = l.details || '';
-    const row = [
-      l.id || '',
-      formatDate(l.timestamp).replace(',', ' -'),
-      l.page || '',
-      l.actionType || '',
-      `"${detailsStr.replace(/"/g, '""')}"`,
-      l.status || ''
-    ].join(",");
-    csvContent += row + "\n";
-  });
-
-  const encodedUri = encodeURI(csvContent);
-  const link = document.createElement("a");
-  link.setAttribute("href", encodedUri);
-  link.setAttribute("download", `kalrion_crm_leads_${Date.now()}.csv`);
-  document.body.appendChild(link); // Required for FF
-  link.click();
-  document.body.removeChild(link);
 };
 
-// Clear Logs
-const clearLogs = () => {
-  const confirmClear = confirm("⚠️ Are you sure you want to reset all CRM logs? This will delete all current lead entries and restore initial mock data.");
-  if (confirmClear) {
-    localStorage.removeItem(CRM_STORAGE_KEY);
-    // Trigger seed from crm-logger
-    if (window.logLead) {
-      window.logLead("System", "Reset", "CRM database reset and re-seeded.");
+// Fetch Security & Admin Audit Logs from Phase 2 API (XSS-safe textContent)
+const loadAuditLogs = async () => {
+  const tableBody = document.getElementById('audit-table-body');
+  if (!tableBody) return;
+
+  try {
+    const res = await fetch('/api/v1/admin/audit-logs?limit=50&offset=0', {
+      credentials: 'include'
+    });
+    if (!res.ok) {
+      renderEmptyRow(tableBody, 5, 'Failed to load audit logs.');
+      return;
     }
-    initDashboard();
+    const data = await res.json();
+    const items = Array.isArray(data.items) ? data.items : [];
+    tableBody.textContent = '';
+
+    if (items.length === 0) {
+      renderEmptyRow(tableBody, 5, 'No audit events recorded yet.');
+      return;
+    }
+
+    items.forEach((entry) => {
+      const tr = document.createElement('tr');
+      const tdTime = document.createElement('td');
+      tdTime.textContent = formatDate(entry.createdAt);
+
+      const tdEvent = document.createElement('td');
+      const evStrong = document.createElement('strong');
+      evStrong.textContent = entry.event;
+      tdEvent.appendChild(evStrong);
+
+      const tdActor = document.createElement('td');
+      tdActor.textContent = entry.actorUserId ? entry.actorUserId.slice(0, 8) : 'system';
+
+      const tdIp = document.createElement('td');
+      tdIp.textContent = entry.ip || 'n/a';
+
+      const tdMeta = document.createElement('td');
+      const code = document.createElement('code');
+      code.style.fontSize = '0.74rem';
+      code.textContent = JSON.stringify(entry.metadata || {});
+      tdMeta.appendChild(code);
+
+      tr.append(tdTime, tdEvent, tdActor, tdIp, tdMeta);
+      tableBody.appendChild(tr);
+    });
+  } catch {
+    renderEmptyRow(tableBody, 5, 'Unable to reach audit log API.');
+  }
+};
+
+// Export formula-injection-safe CSV from server API
+const exportToCSV = async () => {
+  try {
+    const res = await fetch('/api/v1/admin/leads/export', { credentials: 'include' });
+    if (res.status === 401 || res.status === 403) {
+      await checkAuth();
+      return;
+    }
+    if (!res.ok) {
+      showNotification('Failed to export CSV.');
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `kalrion_crm_leads_${Date.now()}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showNotification('Safe CSV exported.');
+  } catch {
+    showNotification('Network error exporting CSV.');
   }
 };
 
 // Initialize Admin Dashboard
 const initDashboard = () => {
-  updateMetrics();
-  renderLeads();
-  renderAnalyticsCharts();
-
-  // Setup lead toggling globally
-  window.toggleLeadStatus = toggleLeadStatus;
+  void loadLeadsFromApi();
 };
 
 // Event Bindings
@@ -424,26 +524,35 @@ const setupAdminEvents = () => {
       try {
         await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' });
       } finally {
+        cachedLeads = [];
+        cachedMetrics = null;
         await checkAuth();
       }
     });
   }
 
-  // Filters Event Listeners
   const searchFilter = document.getElementById('crm-search-filter');
   const sourceFilter = document.getElementById('crm-source-filter');
   const actionFilter = document.getElementById('crm-action-filter');
+  const statusFilter = document.getElementById('crm-status-filter');
 
-  if (searchFilter) searchFilter.addEventListener('input', renderLeads);
-  if (sourceFilter) sourceFilter.addEventListener('change', renderLeads);
-  if (actionFilter) actionFilter.addEventListener('change', renderLeads);
+  if (searchFilter) {
+    searchFilter.addEventListener('input', () => {
+      if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => void loadLeadsFromApi(), 250);
+    });
+  }
+  if (sourceFilter) sourceFilter.addEventListener('change', () => void loadLeadsFromApi());
+  if (actionFilter) actionFilter.addEventListener('change', () => void loadLeadsFromApi());
+  if (statusFilter) statusFilter.addEventListener('change', () => void loadLeadsFromApi());
 
-  // Exporter and resets
   const exportBtn = document.getElementById('crm-export-btn');
-  const clearBtn = document.getElementById('crm-clear-btn');
+  const refreshBtn = document.getElementById('crm-refresh-btn');
+  const auditRefreshBtn = document.getElementById('audit-refresh-btn');
 
-  if (exportBtn) exportBtn.addEventListener('click', exportToCSV);
-  if (clearBtn) clearBtn.addEventListener('click', clearLogs);
+  if (exportBtn) exportBtn.addEventListener('click', () => void exportToCSV());
+  if (refreshBtn) refreshBtn.addEventListener('click', () => void loadLeadsFromApi());
+  if (auditRefreshBtn) auditRefreshBtn.addEventListener('click', () => void loadAuditLogs());
 };
 
 // CRM Lead Outreach Automation & AI Content Factory Addition
@@ -508,10 +617,9 @@ const generateOutreachDraft = (lead) => {
   return `Hi ${name},\n\nThank you for reaching out to Kalrion Capital.\n\nI received your enquiry from our website regarding: *"${msg}"*.\n\nI am analyzing your query and will share details shortly. Let me know if we can connect over a quick call to discuss this further.\n\nRegards,\nKalrion Capital Team`;
 };
 
-// Open Reply Modal
+// Open Reply Modal (reads strictly from server-loaded cachedLeads)
 window.openReplyModal = (leadId) => {
-  const leads = JSON.parse(localStorage.getItem(CRM_STORAGE_KEY)) || [];
-  const lead = leads.find(l => l.id === leadId);
+  const lead = cachedLeads.find((l) => l.id === leadId);
   if (!lead) return;
 
   const overlay = document.getElementById('reply-modal');
@@ -519,9 +627,11 @@ window.openReplyModal = (leadId) => {
 
   // Extract metadata
   const details = lead.details || '';
-  const name = extractField(details, "Buyer") || extractField(details, "name") || "Customer";
-  let phone = extractField(details, "Mob") || extractField(details, "phone") || "N/A";
-  
+  const name =
+    lead.contactName || extractField(details, 'Buyer') || extractField(details, 'name') || 'Customer';
+  const phone =
+    lead.contactPhone || extractField(details, 'Mob') || extractField(details, 'phone') || 'N/A';
+
   document.getElementById('outreach-cust-name').textContent = name;
   document.getElementById('outreach-cust-source').textContent = lead.page || 'Home Page';
   document.getElementById('outreach-cust-phone').textContent = phone;
@@ -534,19 +644,16 @@ window.openReplyModal = (leadId) => {
   // Setup WhatsApp redirect link
   const waBtn = document.getElementById('outreach-wa-btn');
   if (waBtn) {
-    waBtn.onclick = () => {
+    waBtn.onclick = async () => {
       let cleanPhone = phone.replace(/\D/g, '');
-      // If phone length is 10 digit (Indian format), prefix with country code 91
       if (cleanPhone.length === 10) {
         cleanPhone = '91' + cleanPhone;
       }
-      
-      // Mark lead as contacted upon outreach click
-      lead.status = 'Contacted';
-      localStorage.setItem(CRM_STORAGE_KEY, JSON.stringify(leads));
-      renderLeads();
-      updateMetrics();
-      
+
+      if (lead.status === 'new') {
+        await updateLeadStatus(lead.id, 'contacted');
+      }
+
       closeReplyModal();
       window.location.href = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(draftMessage)}`;
     };
@@ -578,18 +685,20 @@ window.switchAdminTab = (tabId) => {
   buttons.forEach(btn => btn.classList.remove('active'));
   
   // Find which button was clicked
-  buttons.forEach(btn => {
-    if (btn.getAttribute('onclick').includes(tabId)) {
+  buttons.forEach((btn) => {
+    if (btn.dataset.tab === tabId) {
       btn.classList.add('active');
     }
   });
 
   // Toggle panels
-  document.querySelectorAll('.tab-content-panel').forEach(panel => {
+  document.querySelectorAll('.tab-content-panel').forEach((panel) => {
     panel.classList.toggle('active', panel.id === tabId);
   });
 
-  if (tabId === 'marketing-tab') {
+  if (tabId === 'audit-tab') {
+    void loadAuditLogs();
+  } else if (tabId === 'marketing-tab') {
     updateMarketingScripts();
   }
 };

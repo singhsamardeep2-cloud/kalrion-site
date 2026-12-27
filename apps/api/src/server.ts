@@ -1,5 +1,6 @@
 import { buildApp } from './app.js';
 import { PostgresAuthRepository } from './modules/auth/postgres-repository.js';
+import { PostgresLeadsRepository } from './modules/leads/postgres-repository.js';
 import { loadConfig } from './platform/config.js';
 import { createDatabase, type DatabaseHandle } from './platform/db/client.js';
 import type { ReadinessCheck } from './platform/readiness.js';
@@ -18,12 +19,13 @@ async function main(): Promise<void> {
   const app = await buildApp({
     config,
     readinessChecks,
-    authRepository: dbHandle ? new PostgresAuthRepository(dbHandle.db) : undefined
+    authRepository: dbHandle ? new PostgresAuthRepository(dbHandle.db) : undefined,
+    leadsRepository: dbHandle ? new PostgresLeadsRepository(dbHandle.db) : undefined
   });
 
   if (!dbHandle) {
     app.log.warn(
-      'DATABASE_URL not set — running with InMemoryAuthRepository (allowed only in development/test)'
+      'DATABASE_URL not set — running with in-memory repositories (allowed only in development/test)'
     );
   }
 
