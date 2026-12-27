@@ -1,0 +1,64 @@
+groups:
+  - name: kalrion-api-slo-alerts
+    interval: 30s
+    rules:
+      # P1: Fast burn on 99.9% API availability SLO (14.4x over 5m & 1h)
+      - alert: KalrionApiErrorBudgetFastBurn
+        expr: |
+          (
+            sum(rate(http_requests_total{status_class="5xx",route!="/metrics"}[5m]))
+            /
+            clamp_min(sum(rate(http_requests_total{route!="/metrics"}[5m])), 1)
+          ) > 0.0144
+          and
+          (
+            sum(rate(http_requests_total{status_class="5xx",route!="/metrics"}[1h]))
+            /
+            clamp_min(sum(rate(http_requests_total{route!="/metrics"}[1h])), 1)
+          ) > 0.0144
+        for: 2m
+        labels:
+          severity: critical
+          service: kalrion-api
+        annotations:
+          summary: 'Fast error budget burn on kalrion-api (>1.44% 5xx rate)'
+          runbook_url: 'https://github.com/singhsamardeep2-cloud/kalrion-site/blob/main/docs/runbooks/api-rollback.md'
+
+      # P1: Readiness probe failing
+      - alert: KalrionApiReadinessDown
+        expr: |
+          sum(rate(http_requests_total{route=~"/readyz|/api/v1/readyz",status_class="5xx"}[2m])) > 0
+        for: 2m
+        labels:
+          severity: critical
+          service: kalrion-api
+        annotations:
+          summary: 'kalrion-api readiness probe returning 5xx'
+          runbook_url: 'https://github.com/singhsamardeep2-cloud/kalrion-site/blob/main/docs/runbooks/db-connection-spike.md'
+
+      # P2: API Read p95 latency > 300ms
+      - alert: KalrionApiHighReadLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(http_request_duration_seconds_bucket{method="GET",route=~"/api/.*"}[5m])) by (le)
+          ) > 0.3
+        for: 10m
+        labels:
+          severity: warning
+          service: kalrion-api
+        annotations:
+          summary: 'kalrion-api GET p95 latency exceeded 300ms SLO'
+          runbook_url: 'https://github.com/singhsamardeep2-cloud/kalrion-site/blob/main/docs/runbooks/db-connection-spike.md'
+
+      # P2: Auth 429 surge (possible OTP abuse / SMS pumping)
+      - alert: KalrionAuthRateLimitSpike
+        expr: |
+          sum(rate(http_requests_total{route=~"/api/v1/auth/.*",status_class="4xx"}[5m])) > 2
+        for: 5m
+        labels:
+          severity: warning
+          service: kalrion-api
+        annotations:
+          summary: 'Elevated 4xx rate on /api/v1/auth/* (check OTP abuse/cooldowns)'
+          runbook_url: 'https://github.com/singhsamardeep2-cloud/kalrion-site/blob/main/docs/runbooks/auth-outage.md'

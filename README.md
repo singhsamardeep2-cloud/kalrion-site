@@ -33,7 +33,7 @@ Kalrion Capital web platform — starting from a clean static multi-page baselin
 - [x] **Phase 1:** `pnpm` monorepo (`apps/web`, `apps/api`, `packages/contracts`), Vite MPA build, Fastify TypeScript API with `/healthz` & `/readyz`, `Dockerfile`, Vitest, Playwright smoke spec, Dependabot, and GitHub Actions CI.
 - [x] **Phase 2:** Production Auth & RBAC (PostgreSQL + Drizzle migration, passwordless 6-digit Email OTP + Indian `+91` Mobile OTP, HttpOnly sessions, RBAC replacing hardcoded `admin.js`, `audit_logs`, `login.html`).
 - [x] **Phase 3:** PostgreSQL CRM leads API (`0001_leads_crm.sql`, idempotency, rate limit, state machine, safe CSV export), migrated `crm-logger.js` & `admin.js` off `localStorage`, fixed `innerHTML` XSS, added Audit Logs tab.
-- [ ] **Phase 4:** Observability (Pino, OTel, Grafana Cloud, Sentry), security headers, SLOs & runbooks.
+- [x] **Phase 4:** Observability (Prometheus RED `/metrics`, W3C `traceparent` log correlation, Sentry-ready `ErrorReporter`, global IP rate limiter, HSTS & CSP-Report-Only headers, `docs/slos.md`, alert rules, and 3 SRE runbooks).
 - [ ] **Phase 5:** Server-side book commerce, Razorpay test payments, webhooks, and order tracking.
 - [ ] **Phase 6:** Terraform IaC, canary traffic splitting, feature flags, and failure-mode drills.
 - [ ] **Phase 7:** AI Support Concierge v2, pure TS calculator engine, customer portal.
