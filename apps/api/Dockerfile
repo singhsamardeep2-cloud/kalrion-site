@@ -41,6 +41,7 @@ COPY --from=builder --chown=kalrion:kalrion /app/packages/contracts/package.json
 COPY --from=builder --chown=kalrion:kalrion /app/packages/contracts/dist ./packages/contracts/dist
 COPY --from=builder --chown=kalrion:kalrion /app/apps/api/package.json ./apps/api/package.json
 COPY --from=builder --chown=kalrion:kalrion /app/apps/api/dist ./apps/api/dist
+COPY --from=builder --chown=kalrion:kalrion /app/apps/api/drizzle ./apps/api/drizzle
 
 USER kalrion
 WORKDIR /app/apps/api
