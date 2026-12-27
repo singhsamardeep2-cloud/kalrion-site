@@ -36,7 +36,13 @@ const EnvSchema = z.object({
   MSG91_AUTH_KEY: z.string().min(1).optional(),
   MSG91_OTP_TEMPLATE_ID: z.string().min(1).optional(),
 
-  TURNSTILE_SECRET_KEY: z.string().min(1).optional()
+  TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
+
+  // Phase 4: Observability, alerting & global API rate limiting
+  GLOBAL_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(10).max(10000).default(120),
+  METRICS_BEARER_TOKEN: z.string().min(16).optional(),
+  SENTRY_DSN: z.string().url().optional(),
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional()
 });
 
 export type AppConfig = z.infer<typeof EnvSchema> & {

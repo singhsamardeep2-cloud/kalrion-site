@@ -1,5 +1,6 @@
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import type { ApiError } from '@kalrion/contracts';
+import type { ErrorReporter } from './error-reporter.js';
 
 export class AppError extends Error {
   public readonly statusCode: number;
@@ -19,7 +20,8 @@ export function registerErrorHandlers(
   setErrorHandler: (
     handler: (error: FastifyError, req: FastifyRequest, reply: FastifyReply) => void
   ) => void,
-  setNotFoundHandler: (handler: (req: FastifyRequest, reply: FastifyReply) => void) => void
+  setNotFoundHandler: (handler: (req: FastifyRequest, reply: FastifyReply) => void) => void,
+  errorReporter?: ErrorReporter
 ): void {
   setErrorHandler((error, req, reply) => {
     const requestId = req.id;
@@ -37,12 +39,22 @@ export function registerErrorHandlers(
       return;
     }
 
-    req.log.error({ err: error, requestId }, 'Unhandled request error');
-
     const statusCode =
       typeof error.statusCode === 'number' && error.statusCode >= 400 && error.statusCode < 600
         ? error.statusCode
         : 500;
+
+    req.log.error({ err: error, requestId, statusCode }, 'Unhandled request error');
+
+    if (statusCode >= 500 && errorReporter) {
+      void errorReporter.captureException(error, {
+        requestId,
+        traceId: req.traceContext?.traceId,
+        method: req.method,
+        route: req.routeOptions?.url ?? 'unknown',
+        statusCode
+      });
+    }
 
     const body: ApiError = {
       error: {
